@@ -46,8 +46,8 @@ scp "$SNAPSHOT" huckaby@192.168.4.71:~/cook-initial.sqlite
 
 ```sh
 ssh huckaby@192.168.4.71
-mkdir -p ~/development
-cd ~/development
+mkdir -p ~/repos
+cd ~/repos
 git clone git@github.com:sam-huckaby/cook.git
 cd cook
 ```
@@ -66,7 +66,7 @@ Review the nginx access template and existing LAN/VPN DNS and tunnel configurati
 
 ## 5. First activation — on the server, after review
 
-From the clean `~/development/cook` checkout, run **without wrapping the helper in sudo**:
+From the clean `~/repos/cook` checkout, run **without wrapping the helper in sudo**:
 
 ```sh
 bash app/deploy.sh --apply \
@@ -98,7 +98,7 @@ Open **https://cook.huckaby.family** on the iPhone using the intended LAN/VPN co
 ## Subsequent updates — on the server
 
 ```sh
-cd ~/development/cook
+cd ~/repos/cook
 git pull --ff-only origin main
 bash app/deploy.sh --dry-run
 bash app/deploy.sh --apply --private-network-confirmed
@@ -130,7 +130,28 @@ The nginx site proxies the whole app, including deep links and `/api`, to Node. 
 
 ## Verification
 
-The script verifies certificate hostname/remaining lifetime, existing nginx syntax, upstream `/api/health`, nginx syntax after installation, HTTPS Host routing/certificate through loopback, a direct recipe route, and a fresh backup's integrity/foreign keys.
+The script verifies certificate hostname/remaining lifetime, existing nginx syntax, upstream `/api/health`, nginx syntax after installation, the Cook virtual host's presence in `nginx -T`, HTTPS Host routing/certificate through loopback, a direct recipe route, and a fresh backup's integrity/foreign keys.
+
+Nginx reload is asynchronous. Backend and post-reload HTTP checks retry up to 20 times, with a one-second delay between failed attempts and bounded curl timeouts. A single response from an old/default worker no longer triggers immediate rollback. The probes bypass environment HTTP proxies, require the Cook health payload/page and the correct redirect target, and identify the failed check, HTTP status, or curl error without printing response bodies.
+
+Sanitized check results are retained alongside deployment history as `backend-check.log`, `nginx-config-check.log`, and `https-check.log`. `nginx -T` checks parsed on-disk configuration, not worker readiness; the subsequent HTTPS probes verify readiness.
+
+### Retrying a failed first installation
+
+Rollback removes newly-created nginx site files, so their absence afterward is expected. It does not remove an already-installed catalog. Before retrying:
+
+```sh
+sudo test -f /var/lib/cook/catalog.sqlite && echo "Existing catalog: do not reseed"
+```
+
+If the catalog exists, pull the committed fix into the clean `~/repos/cook` checkout and retry **without** `--seed-database`:
+
+```sh
+git pull --ff-only origin main
+bash app/deploy.sh --apply --private-network-confirmed
+```
+
+If it fails again, inspect the named check log in the printed `/var/lib/cook-deploy-history/<release>/` directory, along with `/var/log/nginx/cook.error.log`. A persistent 404 with empty Cook access logs suggests another virtual host answered and needs investigation; retries do not assume that every routing failure is a timing race.
 
 Still verify together:
 

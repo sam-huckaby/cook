@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import tempfile
 import unittest
+from types import SimpleNamespace
 
 APP = Path(__file__).resolve().parents[1]
 
@@ -151,6 +152,109 @@ class SnapshotTests(unittest.TestCase):
                 self.module.snapshot(source, destination)
             self.assertFalse(destination.exists())
             self.assertEqual(source.read_bytes(), before)
+
+
+class ProxyChecksTests(unittest.TestCase):
+    def setUp(self):
+        from contextlib import ExitStack, redirect_stdout, redirect_stderr
+        from io import StringIO
+        output = ExitStack()
+        output.enter_context(redirect_stdout(StringIO()))
+        output.enter_context(redirect_stderr(StringIO()))
+        self.addCleanup(output.close)
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("verify_proxy", APP / "deploy/verify_proxy.py")
+        cls.module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.module)
+
+    def config(self, path=None, contents=None):
+        path = path or self.module.LINK
+        contents = contents if contents is not None else (APP / "deploy/cook.huckaby.family").read_text()
+        return f"# configuration file {path}:\n{contents}\n"
+
+    def test_parsed_nginx_config_includes_expected_site(self):
+        self.module.verify_config(self.config())
+        self.module.verify_config(self.config(self.module.SITE))
+
+    def test_missing_duplicate_or_wrong_upstream_is_rejected(self):
+        for config in [
+            "# configuration file /etc/nginx/nginx.conf:\ninclude /etc/nginx/sites-enabled/*;\n",
+            self.config() + self.config("/etc/nginx/conf.d/duplicate.conf"),
+            self.config(contents=(APP / "deploy/cook.huckaby.family").read_text().replace("127.0.0.1:3104", "127.0.0.1:9999")),
+        ]:
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self.module.verify_config(config)
+
+    def test_transient_default_vhost_404s_are_retried(self):
+        calls, pauses = [], []
+        responses = ["not found\n404\n", "not found\n404\n", '{"status":"ok", "app":"Cook"}\n200\n']
+        def runner(command, **kwargs):
+            calls.append(command)
+            self.assertEqual(kwargs["timeout"], 5)
+            return SimpleNamespace(returncode=0, stdout=responses.pop(0), stderr="")
+        self.assertTrue(self.module.probe(
+            "HTTPS health", "https://cook.huckaby.family/api/health", "health",
+            "cook.huckaby.family:443:127.0.0.1", attempts=4, runner=runner, sleeper=pauses.append,
+        ))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(pauses, [1, 1])
+        self.assertIn("--noproxy", calls[0])
+        self.assertIn("--resolve", calls[0])
+
+    def test_persistent_404_fails_with_bounded_retries_and_named_check(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        pauses, calls = [], []
+        def runner(command, **kwargs):
+            calls.append(command)
+            return SimpleNamespace(returncode=0, stdout="not found\n404\n", stderr="")
+        output = StringIO()
+        with redirect_stderr(output):
+            self.assertFalse(self.module.probe(
+                "HTTPS health", "https://cook.huckaby.family/api/health", "health",
+                attempts=3, runner=runner, sleeper=pauses.append,
+            ))
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(pauses, [1, 1])
+        self.assertIn("FAILED: HTTPS health", output.getvalue())
+        self.assertIn("HTTP 404", output.getvalue())
+        self.assertNotIn("not found", output.getvalue())  # response body stays private
+
+    def test_wrong_health_payload_and_curl_timeout_are_not_success(self):
+        def wrong_app(*args, **kwargs):
+            return SimpleNamespace(returncode=0, stdout='{"app":"Other"}\n200\n', stderr="")
+        def timeout(*args, **kwargs):
+            raise subprocess.TimeoutExpired(args[0], 5)
+        for runner in [wrong_app, timeout]:
+            with self.subTest(runner=runner):
+                self.assertFalse(self.module.probe(
+                    "HTTPS health", "https://cook.huckaby.family/api/health", "health",
+                    attempts=1, runner=runner, sleeper=lambda _: None,
+                ))
+
+    def test_page_and_redirect_must_match_cook(self):
+        for kind, response, expected in [
+            ("page", "<title>Cook</title>\n200\n", True),
+            ("page", "<title>Default site</title>\n200\n", False),
+            ("redirect", "\n301\nhttps://cook.huckaby.family/", True),
+            ("redirect", "\n301\nhttps://wrong.example/", False),
+        ]:
+            with self.subTest(kind=kind, expected=expected):
+                self.assertEqual(self.module.probe(
+                    "Route check", "http://cook.huckaby.family/", kind, attempts=1,
+                    runner=lambda *a, **k: SimpleNamespace(returncode=0, stdout=response, stderr=""),
+                    sleeper=lambda _: None,
+                ), expected)
+
+    def test_installer_retains_diagnostics_and_disables_units_before_removing_files(self):
+        source = (APP / "deploy/install.sh").read_text()
+        rollback = source.split("rollback() {", 1)[1].split("trap 'rollback", 1)[0]
+        self.assertLess(rollback.index("systemctl disable cook-backup.timer"), rollback.index('rm -f "$file"'))
+        self.assertIn('systemctl cat cook-backup.timer', rollback)
+        self.assertIn('tee "$SNAPSHOT/https-check.log"', source)
+        self.assertIn('verify_proxy.py" config', source)
 
 
 if __name__ == "__main__":

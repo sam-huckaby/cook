@@ -33,7 +33,7 @@ if [[ "$ACTION" == preflight && "$PREREQUISITES" == 1 ]]; then
   apt-get update
   apt-get install -y --no-install-recommends nodejs npm sqlite3 build-essential python3 curl
 fi
-for tool in /usr/bin/node npm sqlite3 curl systemctl nginx openssl runuser ss; do
+for tool in /usr/bin/node npm sqlite3 curl python3 systemctl nginx openssl runuser ss; do
   command -v "$tool" >/dev/null || fail "Missing $tool; review --install-prerequisites."
 done
 /usr/bin/node -e 'if (+process.versions.node.split(".")[0] < 22) process.exit(1)' ||
@@ -103,13 +103,21 @@ done
 if [[ -L "$LINK" ]]; then cp -a "$LINK" "$SNAPSHOT/site-enabled"; fi
 printf '%s\n' "$OLD_CURRENT" > "$SNAPSHOT/previous-release"
 printf '%s\n' "$REVISION" > "$SNAPSHOT/source-revision"
+PHASE="installing release and service files"
 
 rollback() {
   local status="$1"
   trap - ERR INT TERM
   set +e
-  echo "Activation failed. Restoring prior code/config; database is NOT restored or deleted." >&2
-  systemctl stop cook.service cook-backup.timer
+  echo "Activation failed during: $PHASE (installer line ${2:-unknown})." >&2
+  echo "Restoring prior code/config; database is NOT restored or deleted." >&2
+  for unit in cook.service cook-backup.timer; do
+    if systemctl cat "$unit" >/dev/null 2>&1; then systemctl stop "$unit"; fi
+  done
+  # Disable new units while their files still exist; after removing first-install
+  # files and daemon-reload, systemctl disable would report a missing unit.
+  if [[ "$OLD_ENABLED" == 0 ]] && systemctl cat cook.service >/dev/null 2>&1; then systemctl disable cook.service; fi
+  if [[ "$OLD_TIMER" == 0 ]] && systemctl cat cook-backup.timer >/dev/null 2>&1; then systemctl disable cook-backup.timer; fi
   for file in "${FILES[@]}"; do
     if [[ -f "$SNAPSHOT/$(basename "$file")" ]]; then
       cp -p "$SNAPSHOT/$(basename "$file")" "$file"
@@ -126,15 +134,13 @@ rollback() {
     rm -f /opt/cook/current
   fi
   systemctl daemon-reload
-  if [[ "$OLD_ENABLED" == 0 ]]; then systemctl disable cook.service; fi
-  if [[ "$OLD_TIMER" == 0 ]]; then systemctl disable cook-backup.timer; fi
   if [[ "$OLD_ACTIVE" == 1 ]]; then systemctl start cook.service; fi
   if [[ "$OLD_TIMER" == 1 ]]; then systemctl start cook-backup.timer; fi
   nginx -t && systemctl reload nginx
   echo "Inspect service status/journal and $SNAPSHOT. A failed first install may leave new persistent data for recovery." >&2
   exit "$status"
 }
-trap 'rollback $?' ERR
+trap 'rollback $? "$LINENO"' ERR
 trap 'rollback 130' INT
 trap 'rollback 143' TERM
 
@@ -182,26 +188,25 @@ install -m 0644 "$TEMPLATES/cook-backup.timer" /etc/systemd/system/cook-backup.t
 install -m 0755 "$TEMPLATES/backup.sh" /usr/local/libexec/cook-backup
 ln -s "/opt/cook/releases/$RELEASE" "/opt/cook/.next-$RELEASE"
 mv -Tf "/opt/cook/.next-$RELEASE" /opt/cook/current
+PHASE="systemd unit validation and Cook startup"
 systemd-analyze verify /etc/systemd/system/cook.service /etc/systemd/system/cook-backup.service /etc/systemd/system/cook-backup.timer
 systemctl daemon-reload
 systemctl enable cook.service
 systemctl start cook.service
-healthy=0
-for ((attempt=0; attempt<30; attempt++)); do
-  if curl --fail --silent --connect-timeout 2 --max-time 5 http://127.0.0.1:3104/api/health | grep -q '"app":"Cook"'; then healthy=1; break; fi
-  sleep 1
-done
-[[ "$healthy" == 1 ]]
+PHASE="backend health check"
+python3 "$TEMPLATES/verify_proxy.py" backend 2>&1 | tee "$SNAPSHOT/backend-check.log"
+PHASE="nginx site installation and configuration verification"
 install -m 0644 "$TEMPLATES/cook.huckaby.family" "$SITE"
 if [[ ! -L "$LINK" ]]; then ln -s "$SITE" "$LINK"; fi
 nginx -t
+python3 "$TEMPLATES/verify_proxy.py" config 2>&1 | tee "$SNAPSHOT/nginx-config-check.log"
+PHASE="nginx reload"
 systemctl reload nginx
-# Validate Host routing and certificate without relying on unverified DNS.
-curl --fail --silent --show-error --connect-timeout 2 --max-time 10 --resolve cook.huckaby.family:443:127.0.0.1 https://cook.huckaby.family/api/health |
-  grep -q '"app":"Cook"'
-curl --fail --silent --show-error --connect-timeout 2 --max-time 10 --resolve cook.huckaby.family:443:127.0.0.1 https://cook.huckaby.family/recipes/R0001 >/dev/null
-[[ "$(curl --silent --show-error --connect-timeout 2 --max-time 10 --output /dev/null --write-out '%{http_code}' \
-  --resolve cook.huckaby.family:80:127.0.0.1 http://cook.huckaby.family/)" == 301 ]]
+# Reload is asynchronous. Poll bounded probes for the new workers instead of
+# rolling back on the first response from an old/default virtual host.
+PHASE="post-reload HTTPS health, recipe page and redirect checks"
+python3 "$TEMPLATES/verify_proxy.py" https 2>&1 | tee "$SNAPSHOT/https-check.log"
+PHASE="backup timer and backup integrity verification"
 systemctl enable --now cook-backup.timer
 systemctl start cook-backup.service
 systemctl is-active --quiet cook.service
