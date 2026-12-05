@@ -1,0 +1,24 @@
+# Managed by Cook deployment
+[Unit]
+Description=Cook family recipes
+After=network.target
+
+[Service]
+Type=simple
+User=cook
+Group=cook
+WorkingDirectory=/opt/cook/current
+EnvironmentFile=/etc/cook/cook.env
+ExecStart=/usr/bin/node /opt/cook/current/dist/server/index.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/cook /var/backups/cook
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap');
+
+:root { font-family: "DM Sans", sans-serif; color: #292b22; background: #f6f2e9; font-synthesis: none; --paper: #fffdf8; --cream: #f6f2e9; --ink: #292b22; --muted: #6c7062; --green: #355b43; --line: #e5dfd2; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-width: 320px; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid #997c39; outline-offset: 3px; }
+.app { min-height: 100vh; min-height: 100dvh; }
+.app-header { display: none; }
+.layout { min-height: 100vh; min-height: 100dvh; }
+.library { min-width: 0; background: var(--cream); }
+.library-heading { padding: max(32px, env(safe-area-inset-top)) 24px 20px; }
+.eyebrow, .section-number { margin: 0; font: 500 11px/1.5 "DM Mono", monospace; letter-spacing: .11em; text-transform: uppercase; color: var(--green); }
+.library-heading h1, .reader-welcome h2, .recipe-intro h1, .reader-message h2 { font: 500 clamp(41px, 10vw, 58px)/.99 "Newsreader", Georgia, serif; letter-spacing: -.035em; }
+.library-heading h1 { margin: 15px 0 12px; }
+em { font-style: italic; font-weight: 400; color: var(--green); }
+.library-count { color: var(--muted); font-size: 14px; margin: 0 0 25px; }
+.search-box { height: 54px; display: flex; align-items: center; gap: 12px; border: 1px solid #c8c9bc; border-radius: 8px; background: var(--paper); padding: 0 16px; }
+.search-box:focus-within { border-color: var(--green); box-shadow: 0 0 0 2px #d6e2d4; }
+.search-box svg { width: 21px; height: 21px; flex: none; stroke: var(--green); fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.search-box input { border: 0; outline: 0; background: transparent; width: 100%; min-width: 0; height: 100%; color: var(--ink); font-size: 16px; }
+.search-box input:focus-visible { outline: 0; }
+.search-box input::placeholder { color: #797d70; }
+.recipe-list { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.recipe-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 82px; padding: 15px 24px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); text-align: left; }
+.recipe-row:last-child { border-bottom: 1px solid var(--line); }
+.recipe-row:hover, .recipe-row.selected { background: #eaece0; }
+.row-text { display: grid; gap: 6px; min-width: 0; }
+.row-text strong { font: 500 23px/1.15 "Newsreader", Georgia, serif; overflow-wrap: anywhere; }
+.row-text small { font: 500 11px/1.4 "DM Mono", monospace; color: var(--muted); }
+.row-arrow { color: var(--green); font-size: 20px; flex: none; }
+.library-message { margin: 20px 24px; color: var(--muted); line-height: 1.5; }
+.library-message button, .reader-message button { display: block; min-height: 44px; padding: 0; border: 0; background: none; color: var(--green); font-weight: 700; text-decoration: underline; }
+.reader { display: none; min-width: 0; background: var(--paper); }
+.has-selection .library { display: none; }
+.has-selection .reader { display: block; min-height: 100vh; min-height: 100dvh; }
+.reader-toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; min-height: calc(58px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 0; background: rgba(255,253,248,.97); border-bottom: 1px solid var(--line); }
+.back-button { min-height: 48px; padding: 0 6px 0 0; display: inline-flex; align-items: center; gap: 10px; border: 0; color: var(--green); background: none; font-weight: 700; font-size: 15px; }
+.back-button span { font-size: 25px; font-weight: 400; }
+.toolbar-brand { color: var(--muted); font: 500 11px "DM Mono", monospace; }
+.reader-message { padding: 48px 24px; color: var(--muted); }
+.reader-message h2 { color: var(--ink); font-size: 38px; }
+.recipe-page { max-width: 920px; margin: auto; padding: 0 24px calc(65px + env(safe-area-inset-bottom)); }
+.recipe-intro { padding: 36px 0 36px; }
+.intro-star { padding: 0 6px; }
+.recipe-intro h1 { margin: 16px 0 18px; overflow-wrap: anywhere; }
+.recipe-badge { display: inline-block; padding: 7px 11px 6px; border-radius: 3px; background: #e6eee2; color: var(--green); font: 500 11px/1.4 "DM Mono", monospace; }
+.recipe-badges { display: flex; flex-wrap: wrap; gap: 7px; }
+.recipe-badge.subtle { background: var(--cream); color: var(--muted); }
+.recipe-description { font: 400 20px/1.5 "Newsreader", Georgia, serif; color: #4b4e43; margin: 22px 0 0; }
+.recipe-facts { display: flex; flex-wrap: wrap; gap: 0; margin: 30px 0 0; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.recipe-facts div { min-width: 95px; flex: 1 1 30%; padding: 4px 16px 4px 0; }
+.recipe-facts dt { color: var(--muted); text-transform: uppercase; font: 500 10px/1.4 "DM Mono", monospace; letter-spacing: .1em; }
+.recipe-facts dd { margin: 6px 0 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.recipe-section { padding: 32px 0 40px; border-top: 1px solid var(--line); }
+.section-heading h2, .empty-section h2 { margin: 7px 0 0; font: 500 38px/1.1 "Newsreader", Georgia, serif; letter-spacing: -.02em; }
+.section-heading p, .empty-section p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ingredient-section h3, .instruction-section h3 { margin: 30px 0 10px; color: var(--green); font: 600 23px/1.2 "Newsreader", Georgia, serif; }
+.ingredient-list { list-style: none; margin: 21px 0 0; padding: 0; }
+.ingredient-section h3 + .ingredient-list { margin-top: 0; }
+.ingredient-list li { border-bottom: 1px solid var(--line); }
+.ingredient-list li:first-child { border-top: 1px solid var(--line); }
+.ingredient-list label { position: relative; display: flex; align-items: flex-start; min-height: 58px; gap: 15px; padding: 15px 2px; font-size: 17px; line-height: 1.55; cursor: pointer; }
+.ingredient-list input { position: absolute; width: 24px; height: 24px; margin: 0; opacity: 0; }
+.check-icon { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-top: 1px; border: 2px solid #9ca597; border-radius: 5px; color: transparent; font-size: 17px; line-height: 1; }
+.ingredient-list label:focus-within .check-icon { outline: 3px solid #997c39; outline-offset: 2px; }
+.ingredient-list .is-checked .check-icon { background: var(--green); color: white; border-color: var(--green); }
+.ingredient-list .is-checked > span:last-child { text-decoration: line-through; color: var(--muted); }
+.steps-section { border-top: 4px solid var(--green); padding-top: 35px; }
+.step-list { margin: 22px 0 0; padding: 0; list-style: none; }
+.instruction-section h3 + .step-list { margin-top: 0; }
+.step-list li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 13px; padding: 21px 0; border-bottom: 1px solid var(--line); }
+.step-list li:first-child { border-top: 1px solid var(--line); }
+.step-number { color: var(--green); font: 500 14px/1.6 "DM Mono", monospace; }
+.step-list p { margin: 0; font-size: 18px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.recipe-source { display: grid; gap: 8px; padding: 27px 0 0; border-top: 1px solid var(--line); }
+.recipe-source a { width: fit-content; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; color: var(--green); font-weight: 700; overflow-wrap: anywhere; }
+.recipe-source p { margin: 0; }
+
+@media (min-width: 800px) {
+  .app-header { display: flex; height: 72px; padding: 0 36px; align-items: center; justify-content: space-between; background: var(--cream); border-bottom: 1px solid #dcd8c9; }
+  .brand { display: flex; align-items: center; gap: 9px; font: 500 20px "Newsreader", Georgia, serif; }
+  .brand strong { font-weight: 600; }
+  .brand-mark { color: var(--green); font-size: 30px; }
+  .header-caption { font: 500 11px "DM Mono", monospace; color: var(--muted); }
+  .layout { display: grid; grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); height: calc(100vh - 72px); min-height: 0; }
+  .library, .has-selection .library { display: block; overflow-y: auto; border-right: 1px solid #dcd8c9; }
+  .reader, .has-selection .reader { display: block; overflow-y: auto; min-height: 0; }
+  .library-heading { padding: 38px 30px 25px; }
+  .library-heading h1 { font-size: clamp(38px, 3.4vw, 55px); }
+  .recipe-row { padding-left: 30px; padding-right: 30px; }
+  .reader-toolbar { padding: 0 44px; min-height: 56px; }
+  .back-button { visibility: hidden; }
+  .recipe-page { padding: 0 50px 85px; }
+  .recipe-intro { padding: 52px 0 43px; }
+  .recipe-intro h1 { font-size: clamp(52px, 5vw, 78px); }
+  .recipe-section { padding: 43px 0 55px; }
+  .steps-section { padding-top: 43px; }
+  .reader-welcome { max-width: 440px; margin: min(14vh, 110px) auto 0; padding: 0 26px; text-align: center; }
+  .welcome-illustration { width: 150px; height: 150px; display: grid; place-items: center; margin: 0 auto 36px; border: 1px solid #b3c0aa; border-radius: 50%; background: #e9efe3; color: var(--green); font-size: 95px; }
+  .reader-welcome h2 { margin: 18px 0; font-size: 62px; }
+  .reader-welcome > p:last-child { color: var(--muted); line-height: 1.6; }
+}
+@media (min-width: 1100px) { .layout { grid-template-columns: minmax(350px, 30%) minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { .recipe-row, .ingredient-list label { transition: background-color .15s ease; } }

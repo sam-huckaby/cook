@@ -1,0 +1,121 @@
+:root { color: #292b22; background: #f6f2e9; font-family: "DM Sans", system-ui, sans-serif; --shell-header: calc(56px + env(safe-area-inset-top)); --shell-footer: calc(62px + env(safe-area-inset-bottom)); }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+html { -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #997c39; outline-offset: 2px; }
+[hidden] { display: none !important; }
+.supper-shell { padding-top: var(--shell-header); padding-bottom: var(--shell-footer); }
+.supper-header { position: fixed; inset: 0 0 auto; z-index: 30; height: var(--shell-header); padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #dcd8c9; background: #f6f2e9; }
+.supper-header > strong { font: 600 24px "Newsreader", Georgia, serif; display: flex; gap: 10px; align-items: center; }
+.supper-header > strong span { color: #355b43; }
+.cook-logo { width: 40px; height: 40px; }
+.cook-tab-icon { width: 30px; height: 30px; }
+.supper-header summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; cursor: pointer; list-style: none; font-size: 24px; }
+.supper-header summary::-webkit-details-marker { display: none; }
+.user-menu { position: absolute; right: 12px; top: 100%; padding: 6px; border: 1px solid #dcd8c9; border-radius: 6px; background: #fffdf8; box-shadow: 0 8px 24px #292b2220; }
+.user-menu button { min-height: 48px; border: 0; background: none; padding: 10px 20px; color: #355b43; }
+.bottom-tabs { position: fixed; z-index: 30; inset: auto 0 0; height: var(--shell-footer); display: flex; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid #dcd8c9; background: #fffdf8; }
+.bottom-tabs button { flex: 1; min-height: 60px; border: 0; background: none; color: #6c7062; display: flex; justify-content: center; align-items: center; gap: 10px; font-weight: 700; }
+.bottom-tabs button span { font-size: 24px; }
+.bottom-tabs button[aria-current] { color: #355b43; background: #e6eee2; box-shadow: inset 0 3px #355b43; }
+.mode-panel { min-height: calc(100dvh - var(--shell-header) - var(--shell-footer)); }
+.cook-panel .app-header { display: none; }
+.cook-panel .app { min-height: 0; }
+.cook-panel .layout { min-height: calc(100dvh - var(--shell-header) - var(--shell-footer)); }
+.cook-panel .library-heading { position: sticky; top: var(--shell-header); z-index: 10; padding: 16px 24px; background: #f6f2e9; border-bottom: 1px solid #e5dfd2; }
+.cook-panel .library-heading h1 { font-size: 30px; margin: 8px 0; }
+.cook-panel .library-heading h1 br { display: none; }
+.cook-panel .library-heading h1 em { margin-left: 6px; }
+.cook-panel .library-count { margin: 12px 0 0; }
+.cook-panel .reader-toolbar { top: var(--shell-header); padding-top: 0; min-height: 56px; }
+.cook-panel .has-selection .reader { min-height: 0; }
+.cook-panel .recipe-intro { padding: 28px 0 24px; }
+.cook-panel .recipe-intro h1 { font-size: 42px; }
+.cook-panel .recipe-intro .recipe-badges { margin-top: 14px; }
+.edit-recipe-button { min-height: 44px; border: 1px solid #355b43; border-radius: 5px; background: transparent; color: #355b43; padding: 8px 16px; font-weight: 600; }
+.recipe-details { border-top: 1px solid #dcd8c9; margin-top: 20px; padding: 14px 0; }
+.recipe-details > summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 700; color: #355b43; }
+.cook-editor { padding-top: 24px !important; }
+.cook-editor > h1 { font: 500 32px "Newsreader", Georgia, serif; }
+.save-error { padding: 16px 24px; background: #fff0e9; color: #963a27; }
+.cook-panel .content-editor { display: flex; flex-direction: column; gap: 16px; }
+.editor-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.editor-fields:disabled { opacity: .7; }
+.cook-panel .editor-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.cook-panel .editor-heading-row h3 { font: 500 30px "Newsreader", Georgia, serif; margin: 0; }
+.cook-panel .editor-section { border: 1px solid #dcd8c9; padding: 14px; border-radius: 6px; }
+.cook-panel .editor-section-title { display: grid; gap: 8px; }
+.cook-panel .content-editor input:not([type=checkbox]), .cook-panel .content-editor textarea, .cook-panel .content-editor select { width: 100%; min-width: 0; min-height: 44px; padding: 10px; border: 1px solid #bbbfb0; border-radius: 4px; color: #292b22; background: #fffdf8; font-size: 16px; }
+.cook-panel .content-editor button { min-height: 44px; padding: 8px 12px; border: 1px solid #bcc5b7; border-radius: 4px; background: #edf1e8; color: #355b43; }
+.cook-panel .ingredient-editor-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; border-top: 1px solid #dcd8c9; margin-top: 16px; padding-top: 16px; }
+.cook-panel .ingredient-editor-row input:nth-child(3), .cook-panel .ingredient-editor-row input:nth-child(4) { grid-column: 1 / -1; }
+.cook-panel .optional-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.cook-panel .optional-check input { width: 24px; height: 24px; accent-color: #355b43; }
+.cook-panel .step-editor-row { display: grid; gap: 8px; grid-template-columns: 24px minmax(0, 1fr); margin-bottom: 16px; }
+.cook-panel .step-editor-row button { grid-column: 2; justify-self: end; }
+.cook-panel .content-editor-grid { display: grid; gap: 16px; }
+.cook-panel .field { display: grid; gap: 6px; }
+.cook-panel .modal-actions { display: flex; gap: 12px; position: sticky; bottom: var(--shell-footer); background: #fffdf8; padding: 12px 0; border-top: 1px solid #dcd8c9; z-index: 12; }
+.cook-panel .modal-actions button { flex: 1; }
+.cook-panel .modal-actions button.primary { background: #355b43; color: white; }
+
+/* Mobile planner: expanded meals stack instead of requiring an 800px canvas. */
+.planner-panel { --ink: #29271d; --paper: #fffaf0; --green: #315c48; --red: #af4d35; --line: #d7cbb9; --muted: #746d61; --accent-blue: #254260; }
+.planner-panel .app-shell { min-height: 0; padding: 16px; background-image: none; }
+.planner-panel .masthead { display: none; }
+.planner-panel .workspace { min-height: 300px; box-shadow: none; }
+.planner-panel .expanded-day { min-width: 0; }
+.planner-panel .expanded-area { overflow: visible; padding: 16px; }
+.planner-panel .meal-slots { grid-template-columns: minmax(0, 1fr); }
+.planner-panel .slot-divider { width: 100%; height: 3px; }
+.planner-panel .meal-slot { min-height: 140px; }
+.planner-panel .meal-slot .recipe-bit ul { max-height: none; }
+.planner-panel .expanded-toolbar, .planner-panel .expanded-toolbar > div { flex-wrap: wrap; }
+.planner-panel .create-plan-button { font-size: 14px; min-height: 44px; }
+.planner-panel .open-plan { width: 175px; }
+.planner-panel .card-table { grid-template-columns: minmax(0, 1fr); padding: 20px; }
+.planner-panel button, .manage-panel button { min-height: 44px; }
+.planner-panel input, .planner-panel select, .planner-panel textarea, .manage-panel input:not([type=checkbox]), .manage-panel select, .manage-panel textarea { font-size: 16px; min-height: 44px; }
+.planner-panel .modal-backdrop, .manage-panel .modal-backdrop { position: fixed; z-index: 60; inset: 0; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); overflow: auto; }
+.planner-panel .modal, .manage-panel .modal { width: min(100%, 650px); max-height: calc(100dvh - 48px); overflow-y: auto; }
+.planner-panel .plan-menu { z-index: 65; }
+.management-title { margin: 0; padding: 20px 16px 0; font: 500 32px "Newsreader", Georgia, serif; }
+.manage-panel { --ink: #29271d; --paper: #fffaf0; --green: #315c48; --red: #af4d35; --line: #d7cbb9; --muted: #746d61; }
+.manage-panel .app-shell { min-height: 0; padding: 16px; }
+.manage-panel .masthead h1, .manage-panel .masthead .eyebrow, .manage-panel .masthead .subtitle, .manage-panel .stat { display: none; }
+.manage-panel .masthead { display: block; padding: 0 0 16px; }
+.manage-panel .workspace { display: flex; flex-direction: column; height: auto; min-height: 0; }
+.manage-panel .catalog-panel { max-height: 340px; overflow: auto; }
+.manage-panel .meal-list { max-height: 220px; overflow-y: auto; }
+.manage-panel .detail-panel { min-width: 0; overflow: visible; }
+.manage-panel .filter-row { display: grid; grid-template-columns: 1fr 1fr; }
+.manage-panel .recipe-method-grid, .manage-panel .content-editor-grid { grid-template-columns: minmax(0, 1fr); }
+.manage-panel .ingredient-editor-row { display: flex; flex-wrap: wrap; }
+.manage-panel .ingredient-editor-row input { flex: 1 1 100px; }
+.manage-panel .span-2 { grid-column: auto; }
+.manage-panel .detail-header, .manage-panel .entry-toolbar { flex-wrap: wrap; }
+.manage-panel .table-wrap { max-width: 100%; overflow: auto; }
+.manage-panel .meal-editor { display: flex; flex-direction: column; align-items: stretch; }
+.manage-panel .edit-actions, .manage-panel .content-toolbar, .manage-panel .content-badges, .manage-panel .meal-meta { flex-wrap: wrap; }
+.manage-panel .edit-actions select { max-width: 100%; }
+.manage-panel .title-input { width: 100%; }
+.manage-panel .recipe-content { padding: 20px 16px; }
+.manage-panel .entry-card { grid-template-columns: 24px minmax(0, 1fr); }
+.manage-panel .entry-copy, .manage-panel .entry-status, .manage-panel .row-actions { grid-column: 2; }
+.manage-panel .content-editor .editor-section-title { flex-wrap: wrap; }
+@media (min-width: 800px) {
+  .cook-panel .layout { height: calc(100dvh - var(--shell-header) - var(--shell-footer)); min-height: 0; }
+  .cook-panel .library-heading, .cook-panel .reader-toolbar { top: 0; }
+  .cook-panel .recipe-intro h1 { font-size: 60px; }
+  .cook-panel .back-button { visibility: visible; }
+  .cook-panel .modal-actions { bottom: 0; }
+  .planner-panel .card-table { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .planner-panel .meal-slots { grid-template-columns: minmax(0, 1fr) 3px repeat(3, minmax(0, 1fr)); }
+  .planner-panel .slot-divider { width: 3px; height: 100%; }
+  .manage-panel .workspace { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
+  .manage-panel .catalog-panel, .manage-panel .meal-list { max-height: none; }
+  .cook-panel .ingredient-editor-row { grid-template-columns: 1fr 1fr 2fr; }
+}

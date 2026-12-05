@@ -1,0 +1,12 @@
+# Managed by Cook deployment
+[Unit]
+Description=Daily Cook database backup
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=cook-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,94 @@
+# Cook deployment runbook
+
+**Prepared only; no home-server deployment has been run or verified.**
+
+## Before applying
+
+Review current server settings with the owner. The script targets Ubuntu x86_64 at `huckaby@192.168.4.71`, systemd, existing nginx, and the existing wildcard certificate. These are inventory assumptions, not a live inspection.
+
+1. Verify LAN/VPN resolution for `cook.huckaby.family`, nginx site conventions, and certificate renewal.
+2. Verify Cloudflare One private routing and that no public wildcard tunnel forwards this hostname. Do not publish a public DNS record pointing at the home server, open router ports, or expose IPv6 directly.
+3. Confirm port 3104 and the proposed account/paths are available.
+4. Decide the initial authoritative database. After cutover, server data is authoritative: local standalone apps do **not** synchronize with it.
+5. Review `nginx-access.conf` against actual LAN and VPN client source addresses. The defaults reflect the inventory's LAN/ULA ranges; they might need adjustment. Loopback is allowed for health checks/private ingress, which also means a mistakenly public tunnel would bypass the IP boundary. `--private-network-confirmed` is an operator attestation, not a privacy detector.
+6. Review the script and templates before granting sudo. SSH and sudo use your existing authentication; no credentials are embedded or new sudo rules installed.
+
+## Local-only preview and tests
+
+From `recipes/`:
+
+```sh
+bash app/deploy.sh --dry-run
+python3 -m unittest discover -s app/deploy -p 'test_*.py' -v
+```
+
+The default/dry-run does not connect, build, upload, install, or modify services. The installer itself requires Linux/root and is not run by the local tests.
+
+## First deployment — run together, after review
+
+```sh
+bash app/deploy.sh --apply \
+  --private-network-confirmed \
+  --install-prerequisites \
+  --seed-database "$PWD/family_dinners_master.sqlite"
+```
+
+`--install-prerequisites` explicitly permits Ubuntu `apt-get` to install Node.js, npm, SQLite, curl and native build tools. It does not add repositories or install Docker/nginx. If the Ubuntu Node package is older than 22, deployment stops; select a supported runtime rather than silently adding a third-party installer.
+
+The source database is snapshotted using Python's SQLite backup API without editing it. A seed is mandatory only when no server database exists; a seed supplied for an existing server database is rejected.
+
+The source archive uses an explicit allowlist and excludes databases, environment files, local dependencies, and build caches. Dependencies and native `better-sqlite3` are installed and built **on Linux as the SSH user**, not copied from macOS or built as root. Root is used only for package installation and service/configuration activation.
+
+Remote staging is private and printed by the script. It is retained on success or failure for diagnostics and can contain the seed snapshot; remove that exact directory after verification. Release directories and deployment-history snapshots are retained as well. No broad automatic cleanup is performed.
+
+## Subsequent updates
+
+```sh
+bash app/deploy.sh --apply --private-network-confirmed
+```
+
+Do **not** pass `--seed-database` on updates. Existing environment and nginx access rules are preserved. Files not marked as managed by Cook are never overwritten. Each release has a unique directory; activation switches the `current` symlink and restarts only Cook.
+
+## Installed layout
+
+| Purpose | Location |
+| --- | --- |
+| Releases / active release | `/opt/cook/releases/<release>` / `/opt/cook/current` |
+| Runtime user / unit | `cook` / `cook.service` |
+| Backend | `127.0.0.1:3104` |
+| Environment | `/etc/cook/cook.env` |
+| Persistent SQLite database | `/var/lib/cook/catalog.sqlite` |
+| Consistent backups | `/var/backups/cook/` |
+| Backup utility / schedule | `/usr/local/libexec/cook-backup` / `cook-backup.timer` |
+| Nginx available / enabled site | `/etc/nginx/sites-{available,enabled}/cook.huckaby.family` |
+| Nginx access rules | `/etc/cook/nginx-access.conf` |
+| TLS files (existing) | `/etc/letsencrypt/live/huckaby.family/{fullchain,privkey}.pem` |
+| Prior config + pre-activation database | `/var/lib/cook-deploy-history/<release>/` |
+| Logs | `journalctl -u cook.service`; `/var/log/nginx/cook.{access,error}.log` |
+
+The service account can write only to its data and backup directories under systemd hardening. Release files are root-owned. Startup uses existing schema migration routines, which can write migration backups.
+
+The nginx site proxies the whole app, including deep links and `/api`, to Node. It uses the existing wildcard certificate, IPv4/IPv6 listeners, proxy headers, a 250k request limit, and an HTTP-to-HTTPS redirect. `nginx -t` must pass before any reload; shared sites/snippets are not edited.
+
+## Verification
+
+The script verifies certificate hostname/remaining lifetime, existing nginx syntax, upstream `/api/health`, nginx syntax after installation, HTTPS Host routing/certificate through loopback, a direct recipe route, and a fresh backup's integrity/foreign keys.
+
+Still verify together:
+
+- DNS and HTTPS from the actual iPhone on LAN and intended VPN.
+- No unintended public ingress, including wildcard tunnels and IPv6.
+- Search, editing, planning, and home-screen name/icon on Safari.
+- Other hosted apps still work.
+- Restart/reboot behavior and certificate renewal.
+- A restore into a temporary database, before relying on backups.
+
+## Backups and rollback
+
+The timer runs daily around 03:15 server time, with a randomized delay and persistent catch-up. Backups use SQLite `.backup`, then integrity and foreign-key checks. There is **no automatic pruning** until a retention policy is agreed. These local backups do not protect against losing the server disk; an off-server backup destination is a separate decision.
+
+During activation, the previous config and a consistent database snapshot are saved. On an activation failure, the script attempts to restore prior code/config and service enablement and revalidates nginx before reloading. **It never automatically restores/deletes the live database**: that could discard edits made during deployment. Inspect service status and logs after any failure; rollback is not a substitute for a verified restore.
+
+For manual code rollback, stop `cook.service`, select a previous release in `/opt/cook/releases`, atomically repoint `/opt/cook/current`, and restart. If configuration changed, restore the matching saved files and run `systemctl daemon-reload` / `nginx -t` as appropriate.
+
+If a migration makes the prior release incompatible, perform a deliberate data restore together: stop the service, preserve the current database **and any WAL/SHM sidecars**, restore a verified consistent snapshot to the configured path with `cook:cook` ownership and mode 0600, ensure no stale sidecars accompany the restored snapshot, then start and verify. Do not mix a restored main file with unrelated live sidecars.

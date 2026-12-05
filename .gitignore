@@ -1,0 +1,45 @@
+# Dependencies and build/cache output (all apps)
+node_modules/
+dist/
+coverage/
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Household databases, snapshots, and SQLite sidecars stay outside git.
+# Keep source schemas and migrations versionable.
+backups/
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+
+# Local environment/credentials; keep safe setup examples.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+
+# Generated test artifacts
+test-results/
+playwright-report/
+
+# Python cache from deployment checks
+__pycache__/
+*.pyc
+
+# Local logs and editor/OS artifacts
+*.log
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+.idea/

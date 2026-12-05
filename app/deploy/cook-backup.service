@@ -1,0 +1,16 @@
+# Managed by Cook deployment
+[Unit]
+Description=Consistent Cook SQLite backup
+
+[Service]
+Type=oneshot
+User=cook
+Group=cook
+ExecStart=/usr/local/libexec/cook-backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+# SQLite may need shared-memory sidecar access when the catalog is in WAL mode.
+ReadWritePaths=/var/lib/cook /var/backups/cook
