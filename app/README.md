@@ -81,7 +81,7 @@ bash app/deploy.sh --dry-run
 python3 -m unittest discover -s app/deploy -p 'test_*.py' -v
 ```
 
-The opt-in script builds on Linux, installs a loopback-only systemd service, installs `/etc/nginx/sites-available/cook.huckaby.family`, validates/reloads nginx, and schedules consistent backups. First deployment requires an explicit database seed; later deployments refuse to overwrite server data.
+Run the opt-in script as the checkout owner from a clean server-side clone. It builds committed HEAD on Linux, installs a loopback-only systemd service, installs `/etc/nginx/sites-available/cook.huckaby.family`, validates/reloads nginx, and schedules consistent backups. It never uploads source or runs git pull. First deployment requires an explicit database seed transferred separately with SCP; later deployments refuse to overwrite server data. See the runbook for exact Mac and server steps.
 
 Private ingress must be reviewed before applying. The user menu is not authentication; the nginx IP rules are defense in depth, **not protection against an accidentally public loopback Cloudflare Tunnel**. DNS, VPN/tunnel policy, router forwarding and certificate renewal are not changed by the script.
 

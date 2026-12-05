@@ -9,6 +9,9 @@ ACTION="$1" STAGE="$2" RELEASE="$3" PREREQUISITES="$4"
 [[ "$STAGE" =~ ^/var/tmp/cook-deploy\.[a-zA-Z0-9]+$ && -d "$STAGE/source/app/deploy" ]] || exit 2
 [[ "$RELEASE" =~ ^[0-9]{8}T[0-9]{6}Z-[0-9]+$ ]] || exit 2
 [[ "$PREREQUISITES" == 0 || "$PREREQUISITES" == 1 ]] || exit 2
+[[ -f "$STAGE/source-revision" ]] || { echo "Missing pinned source revision." >&2; exit 2; }
+REVISION="$(cat "$STAGE/source-revision")"
+[[ "$REVISION" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || exit 2
 [[ "$(uname -s)" == Linux && "$(uname -m)" == x86_64 ]] || { echo "Expected Linux x86_64; review target architecture." >&2; exit 1; }
 grep -q '^ID=ubuntu$' /etc/os-release || { echo "This installer targets Ubuntu." >&2; exit 1; }
 exec 9>/run/lock/cook-deploy.lock
@@ -99,6 +102,7 @@ for file in "${FILES[@]}"; do
 done
 if [[ -L "$LINK" ]]; then cp -a "$LINK" "$SNAPSHOT/site-enabled"; fi
 printf '%s\n' "$OLD_CURRENT" > "$SNAPSHOT/previous-release"
+printf '%s\n' "$REVISION" > "$SNAPSHOT/source-revision"
 
 rollback() {
   local status="$1"
@@ -142,6 +146,7 @@ touch /opt/cook/.managed
 install -d -o cook -g cook -m 0700 /var/lib/cook /var/backups/cook
 install -d -m 0755 "/opt/cook/releases/$RELEASE"
 cp -a "$ARTIFACT/dist" "$ARTIFACT/node_modules" "$ARTIFACT/package.json" "$ARTIFACT/package-lock.json" "/opt/cook/releases/$RELEASE/"
+printf '%s\n' "$REVISION" > "/opt/cook/releases/$RELEASE/REVISION"
 chown -R root:root "/opt/cook/releases/$RELEASE"
 chmod -R a+rX,go-w "/opt/cook/releases/$RELEASE"
 if systemctl cat cook.service >/dev/null 2>&1; then systemctl stop cook.service; fi

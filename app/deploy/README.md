@@ -11,7 +11,7 @@ Review current server settings with the owner. The script targets Ubuntu x86_64 
 3. Confirm port 3104 and the proposed account/paths are available.
 4. Decide the initial authoritative database. After cutover, server data is authoritative: local standalone apps do **not** synchronize with it.
 5. Review `nginx-access.conf` against actual LAN and VPN client source addresses. The defaults reflect the inventory's LAN/ULA ranges; they might need adjustment. Loopback is allowed for health checks/private ingress, which also means a mistakenly public tunnel would bypass the IP boundary. `--private-network-confirmed` is an operator attestation, not a privacy detector.
-6. Review the script and templates before granting sudo. SSH and sudo use your existing authentication; no credentials are embedded or new sudo rules installed.
+6. Review the script and templates before granting sudo. Run the helper from the server checkout as your normal user, not with `sudo`. Only the installer requests sudo; no credentials are embedded or new sudo rules installed.
 
 ## Local-only preview and tests
 
@@ -22,38 +22,96 @@ bash app/deploy.sh --dry-run
 python3 -m unittest discover -s app/deploy -p 'test_*.py' -v
 ```
 
-The default/dry-run does not connect, build, upload, install, or modify services. The installer itself requires Linux/root and is not run by the local tests.
+The default/dry-run works on either the Mac or server and does not build, run sudo, install, or modify services. Apply works only on Linux x86_64, refuses root execution and a dirty checkout, and never connects by SSH or performs a git pull. The installer itself requires Linux/root and is not run by the local tests.
 
-## First deployment — run together, after review
+## 1. Publish the updated source from the Mac
+
+From `~/development/recipes`, review and commit the deployment changes, then push to `origin/main`. The repository remote is `git@github.com:sam-huckaby/cook.git`. These instructions do not mean a commit or push has already been made.
+
+The helper exports **committed HEAD** using `git archive` into a private build directory. Modified or untracked nonignored files cause apply to stop. Ignored database files, `.env` files, dependencies and builds are not exported. Ensure such files have not been force-committed either.
+
+## 2. Create and transfer a fresh database snapshot from the Mac
+
+Stop making changes in the local apps while preparing cutover so edits don't diverge after the snapshot. From `~/development/recipes`:
+
+```bash
+SNAPSHOT="$HOME/development/cook-seed-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
+python3 app/deploy/seed_snapshot.py family_dinners_master.sqlite "$SNAPSHOT"
+scp "$SNAPSHOT" huckaby@192.168.4.71:~/cook-initial.sqlite
+```
+
+`cook-initial.sqlite` is a first-deployment upload name; choose another name if a valuable file already exists there. The snapshot tool opens the source read-only, includes committed WAL content, checks integrity and foreign keys, rejects an empty catalog, creates the snapshot with mode 0600, and refuses to overwrite an existing destination. It does not change the master database.
+
+## 3. Clone the code on the server
+
+```sh
+ssh huckaby@192.168.4.71
+mkdir -p ~/development
+cd ~/development
+git clone git@github.com:sam-huckaby/cook.git
+cd cook
+```
+
+Use the server's normal GitHub access (for a private repo, an authorized deploy key or other existing method). Do not copy your personal private SSH key to the server. If git or Python 3 is missing, install them first with Ubuntu's package manager; Python 3 is required before the helper snapshots the seed.
+
+## 4. Preview and confirm private ingress
+
+```sh
+bash app/deploy.sh --dry-run --seed-database "$HOME/cook-initial.sqlite"
+python3 -m unittest discover -s app/deploy -p 'test_*.py' -v
+getent hosts cook.huckaby.family
+```
+
+Review the nginx access template and existing LAN/VPN DNS and tunnel configuration before continuing. `getent` alone does not prove private ingress or phone access. If a DNS/private-route entry is missing, configure it separately using the established home-server process; the helper does not alter DNS, firewall, router or tunnel settings.
+
+## 5. First activation — on the server, after review
+
+From the clean `~/development/cook` checkout, run **without wrapping the helper in sudo**:
 
 ```sh
 bash app/deploy.sh --apply \
   --private-network-confirmed \
   --install-prerequisites \
-  --seed-database "$PWD/family_dinners_master.sqlite"
+  --seed-database "$HOME/cook-initial.sqlite"
 ```
 
 `--install-prerequisites` explicitly permits Ubuntu `apt-get` to install Node.js, npm, SQLite, curl and native build tools. It does not add repositories or install Docker/nginx. If the Ubuntu Node package is older than 22, deployment stops; select a supported runtime rather than silently adding a third-party installer.
 
-The source database is snapshotted using Python's SQLite backup API without editing it. A seed is mandatory only when no server database exists; a seed supplied for an existing server database is rejected.
+The helper re-snapshots the SCP'd seed into private staging. A seed is mandatory only when no server database exists; a seed supplied for an existing server database is rejected. The installer copies the verified catalog to `/var/lib/cook/catalog.sqlite`, not into the clone.
 
-The source archive uses an explicit allowlist and excludes databases, environment files, local dependencies, and build caches. Dependencies and native `better-sqlite3` are installed and built **on Linux as the SSH user**, not copied from macOS or built as root. Root is used only for package installation and service/configuration activation.
+Dependencies and native `better-sqlite3` are installed and built **on Linux as the checkout owner**, not copied from macOS or built as root. Root is used only for package installation and service/configuration activation. Source is exported to private staging, so the checkout is not changed by installs/builds.
 
-Remote staging is private and printed by the script. It is retained on success or failure for diagnostics and can contain the seed snapshot; remove that exact directory after verification. Release directories and deployment-history snapshots are retained as well. No broad automatic cleanup is performed.
+Staging under `/var/tmp/cook-deploy.*` is printed and retained on success or failure for diagnostics; it can contain the seed snapshot. Remove that exact directory and any redundant uploaded seed only after verification. Release directories and deployment-history snapshots are retained as well. No broad automatic cleanup is performed.
 
-## Subsequent updates
+## 6. Verify the running app
 
 ```sh
+systemctl status cook.service --no-pager
+curl --fail http://127.0.0.1:3104/api/health
+curl --fail https://cook.huckaby.family/api/health
+systemctl list-timers cook-backup.timer --no-pager
+cat /opt/cook/current/REVISION
+```
+
+Open **https://cook.huckaby.family** on the iPhone using the intended LAN/VPN connection, and verify reading, editing and planning. After successful cutover, use the server app as the authoritative catalog; local apps do not synchronize.
+
+## Subsequent updates — on the server
+
+```sh
+cd ~/development/cook
+git pull --ff-only origin main
+bash app/deploy.sh --dry-run
 bash app/deploy.sh --apply --private-network-confirmed
 ```
 
-Do **not** pass `--seed-database` on updates. Existing environment and nginx access rules are preserved. Files not marked as managed by Cook are never overwritten. Each release has a unique directory; activation switches the `current` symlink and restarts only Cook.
+Review the revision before applying; the script never fetches, pulls or resets code itself. Do **not** pass `--seed-database` on updates. Existing environment and nginx access rules are preserved. Files not marked as managed by Cook are never overwritten. Each release has a unique directory and a `REVISION` file; activation switches the `current` symlink and restarts only Cook.
 
 ## Installed layout
 
 | Purpose | Location |
 | --- | --- |
 | Releases / active release | `/opt/cook/releases/<release>` / `/opt/cook/current` |
+| Deployed git commit | `/opt/cook/current/REVISION` |
 | Runtime user / unit | `cook` / `cook.service` |
 | Backend | `127.0.0.1:3104` |
 | Environment | `/etc/cook/cook.env` |

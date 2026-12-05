@@ -24,4 +24,4 @@
 
 # Deployment
 
-Home-server deployment to `cook.huckaby.family` is pending and must be walked through with the user. Read `~/development/AGENT.md` and `app/deploy/README.md` before deploying. `app/deploy.sh` defaults to an offline dry run. Its current upload-based workflow still needs adaptation for the intended server-side clone plus separately transferred database.
+Home-server deployment to `cook.huckaby.family` is pending and must be walked through with the user. Read `~/development/AGENT.md` and `app/deploy/README.md` before deploying. `app/deploy.sh` defaults to an offline dry run; apply runs as the checkout owner from a clean Ubuntu server clone, exports committed HEAD, and requests sudo only for installation. The initial database is transferred separately; updates must never reseed or overwrite the server catalog.

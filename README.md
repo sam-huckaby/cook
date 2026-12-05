@@ -27,7 +27,7 @@ The build and isolated tests do not require the household database; running the 
 
 Use SQLite's backup API (or stop all database users before copying) to create a consistent snapshot for `scp`; copying a running database's main file alone may omit WAL changes. The intended server database path is `/var/lib/cook/catalog.sqlite`, separate from the clone and release directories.
 
-See [the deployment runbook](app/deploy/README.md) before deployment. The current helper uploads a local source archive; the intended server-side clone workflow still needs adaptation.
+See [the deployment runbook](app/deploy/README.md) before deployment. The helper runs from a clean server-side clone, builds committed HEAD, and seeds the separately transferred catalog only on first install. Later deployments preserve server data.
 
 ## Retired recovery workflow
 
